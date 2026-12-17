@@ -6,6 +6,7 @@ Writes fares.json at the repo root. No API key needed.
 """
 import json
 import subprocess
+import time
 import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -49,9 +50,14 @@ def days():
         d += timedelta(days=1)
 
 
-def fli(args):
+def fli(args, tries=3):
+    """Run fli; retry with a pause, since Google throttles some pages and a retry often clears it."""
     cmd = ["fli", *args, "--format", "json", "--currency", "EUR", "--country", "DE", "--language", "en-GB"]
-    run = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+    for i in range(tries):
+        run = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+        if run.returncode == 0:
+            return run
+        time.sleep(8 * (i + 1))
     return run
 
 
