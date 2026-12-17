@@ -1,0 +1,26 @@
+name: Daily fares
+on:
+  schedule:
+    - cron: "17 5 * * *"   # about 06:17 Berlin time
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  fares:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install flights
+      - run: python fetch_fares.py
+      - name: Commit fares.json
+        if: always()
+        run: |
+          git config user.name "fare-bot"
+          git config user.email "fare-bot@users.noreply.github.com"
+          git add fares.json
+          git diff --cached --quiet || git commit -m "fares $(date -u +%F)"
+          git push
