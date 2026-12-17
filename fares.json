@@ -1,5 +1,5 @@
 {
- "at": "2026-12-17T11:41:42Z",
+ "at": "2026-12-17T11:44:02Z",
  "window": [
   "2027-01-08",
   "2027-01-10"
@@ -21,5 +21,17 @@
    "history": []
   }
  ],
- "errors": []
+ "errors": [],
+ "raw": {
+  "PNQ": {
+   "exit": 0,
+   "stdout": "{\n  \"success\": true,\n  \"data_source\": \"google_flights\",\n  \"search_type\": \"dates\",\n  \"trip_type\": \"ONE_WAY\",\n  \"query\": {\n    \"origin\": \"PNQ\",\n    \"destination\": \"BER\",\n    \"start_date\": \"2027-01-08\",\n    \"end_date\": \"2027-01-10\",\n    \"trip_duration\": 3,\n    \"is_round_trip\": false,\n    \"cabin_class\": \"ECONOMY\",\n    \"max_stops\": \"ANY\",\n    \"departure_window\": null,\n    \"airlines\": null,\n    \"sort_by_price\": true,\n    \"days\": [],\n    \"passengers\": 1,\n    \"children\": 0,\n    \"infants_in_seat\": 0,\n    \"infants_on_lap\": 0\n  },\n  \"count\": 0,\n  \"dates\": []\n}\n",
+   "stderr": ""
+  },
+  "BOM": {
+   "exit": 0,
+   "stdout": "{\n  \"success\": true,\n  \"data_source\": \"google_flights\",\n  \"search_type\": \"dates\",\n  \"trip_type\": \"ONE_WAY\",\n  \"query\": {\n    \"origin\": \"BOM\",\n    \"destination\": \"BER\",\n    \"start_date\": \"2027-01-08\",\n    \"end_date\": \"2027-01-10\",\n    \"trip_duration\": 3,\n    \"is_round_trip\": false,\n    \"cabin_class\": \"ECONOMY\",\n    \"max_stops\": \"ANY\",\n    \"departure_window\": null,\n    \"airlines\": null,\n    \"sort_by_price\": true,\n    \"days\": [],\n    \"passengers\": 1,\n    \"children\": 0,\n    \"infants_in_seat\": 0,\n    \"infants_on_lap\": 0\n  },\n  \"count\": 0,\n  \"dates\": []\n}\n",
+   "stderr": ""
+  }
+ }
 }
