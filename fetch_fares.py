@@ -15,6 +15,7 @@ DEST = "BER"
 FROM, TO = "2027-01-08", "2027-01-10"
 OUT = Path(__file__).with_name("fares.json")
 KEEP_DAYS = 30
+RAW = {}  # raw fli output, kept in fares.json until the parser is confirmed
 
 
 def walk(node):
@@ -48,6 +49,7 @@ def search(origin):
     if run.returncode != 0 and "--currency" in run.stderr:
         cmd.remove("--currency"); cmd.remove("EUR")
         run = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+    RAW[origin] = {"exit": run.returncode, "stdout": run.stdout[:6000], "stderr": run.stderr[-3000:]}
     try:
         data = json.loads(run.stdout)
     except json.JSONDecodeError:
@@ -57,8 +59,8 @@ def search(origin):
         return [], str(data.get("error", {}).get("message", "search failed"))[:200]
     rows = {}
     for d in walk(data):
-        date = d.get("date") or d.get("departure_date")
-        price = number(d.get("price"))
+        date = next((d[k] for k in ("date", "departure_date", "departure", "day", "outbound_date") if isinstance(d.get(k), str)), None)
+        price = next((number(d[k]) for k in ("price", "lowest_price", "total_price", "amount", "fare") if k in d and number(d[k])), None)
         if isinstance(date, str) and price:
             date = date[:10]
             rows[date] = min(price, rows.get(date, price))
@@ -82,9 +84,11 @@ def main():
         routes.append({"from": origin, "to": DEST, "dates": dates or prev.get("dates", []),
                        "best": best or prev.get("best"), "history": history[-KEEP_DAYS:]})
     out = {"at": now.isoformat().replace("+00:00", "Z"), "window": [FROM, TO],
-           "oneWay": True, "routes": routes, "errors": errors}
+           "oneWay": True, "routes": routes, "errors": errors, "raw": RAW}
     OUT.write_text(json.dumps(out, indent=1))
     print(json.dumps(out, indent=1))
+    if not any(r["dates"] for r in routes) and not errors:
+        errors.append("fli ran but no date/price pairs were parsed; see raw")
     if len(errors) == len(ORIGINS):
         sys.exit(1)
 
