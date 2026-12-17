@@ -1,13 +1,13 @@
 """Daily fare check for the Claude Home Screen widget.
 
-Runs `fli dates` (Google Flights) for each origin, keeps the cheapest one-way
+Runs `fli flights` per date (Google Flights) for each origin, keeps the cheapest one-way
 fare per date, and appends today's cheapest to a short history.
 Writes fares.json at the repo root. No API key needed.
 """
 import json
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 ORIGINS = ["PNQ", "BOM"]
@@ -42,30 +42,54 @@ def number(v):
     return None
 
 
-def search(origin):
-    cmd = ["fli", "dates", origin, DEST, "--from", FROM, "--to", TO,
-           "--sort", "--format", "json", "--currency", "EUR"]
+def days():
+    d = date.fromisoformat(FROM)
+    while d <= date.fromisoformat(TO):
+        yield d.isoformat()
+        d += timedelta(days=1)
+
+
+def fli(args):
+    cmd = ["fli", *args, "--format", "json", "--currency", "EUR", "--country", "DE", "--language", "en-GB"]
     run = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
-    if run.returncode != 0 and "--currency" in run.stderr:
-        cmd.remove("--currency"); cmd.remove("EUR")
-        run = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
-    RAW[origin] = {"exit": run.returncode, "stdout": run.stdout[:6000], "stderr": run.stderr[-3000:]}
-    try:
-        data = json.loads(run.stdout)
-    except json.JSONDecodeError:
-        print(run.stdout, run.stderr, file=sys.stderr)
-        return [], "no JSON from fli"
-    if isinstance(data, dict) and data.get("success") is False:
-        return [], str(data.get("error", {}).get("message", "search failed"))[:200]
-    rows = {}
+    return run
+
+
+def cheapest(data):
+    """Lowest priced flight dict in fli's JSON, with a few readable fields."""
+    best = None
     for d in walk(data):
-        date = next((d[k] for k in ("date", "departure_date", "departure", "day", "outbound_date") if isinstance(d.get(k), str)), None)
         price = next((number(d[k]) for k in ("price", "lowest_price", "total_price", "amount", "fare") if k in d and number(d[k])), None)
-        if isinstance(date, str) and price:
-            date = date[:10]
-            rows[date] = min(price, rows.get(date, price))
-    currency = next((d.get("currency") for d in walk(data) if isinstance(d.get("currency"), str)), "EUR")
-    return [{"date": k, "price": round(v), "currency": currency} for k, v in sorted(rows.items())], None
+        if price and (best is None or price < best[0]):
+            best = (price, d)
+    if not best:
+        return None
+    price, d = best
+    names = set()
+    for x in walk(d):
+        for k in ("airline", "airline_name", "name", "carrier"):
+            if isinstance(x.get(k), str) and len(x[k]) < 40:
+                names.add(x[k])
+    stops = d.get("stops") if isinstance(d.get("stops"), int) else None
+    return {"price": round(price), "airline": ", ".join(sorted(names))[:60], "stops": stops}
+
+
+def search(origin):
+    rows, errs = [], []
+    for day in days():
+        run = fli(["flights", origin, DEST, day])
+        RAW.setdefault(origin, {})[day] = {"exit": run.returncode, "stdout": run.stdout[:3000], "stderr": run.stderr[-1500:]}
+        try:
+            data = json.loads(run.stdout)
+        except json.JSONDecodeError:
+            errs.append(f"{day}: no JSON"); continue
+        if isinstance(data, dict) and data.get("success") is False:
+            errs.append(f"{day}: " + str(data.get("error", {}).get("message", "failed"))[:120]); continue
+        best = cheapest(data)
+        if best:
+            rows.append({"date": day, **best, "currency": "EUR"})
+    err = None if rows else ("; ".join(errs) or "no flights found")
+    return rows, err
 
 
 def main():
@@ -87,8 +111,6 @@ def main():
            "oneWay": True, "routes": routes, "errors": errors, "raw": RAW}
     OUT.write_text(json.dumps(out, indent=1))
     print(json.dumps(out, indent=1))
-    if not any(r["dates"] for r in routes) and not errors:
-        errors.append("fli ran but no date/price pairs were parsed; see raw")
     if len(errors) == len(ORIGINS):
         sys.exit(1)
 
